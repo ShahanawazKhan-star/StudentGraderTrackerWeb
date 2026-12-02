@@ -1,0 +1,1913 @@
+﻿
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\StudentGraderTrackerWebApplication.java ==========
+
+package com.student.StudentGraderTrackerWeb;
+
+import org.springframework.boot.SpringApplication;
+import org.springframework.boot.autoconfigure.SpringBootApplication;
+
+@SpringBootApplication
+public class StudentGraderTrackerWebApplication {
+
+	public static void main(String[] args) {
+		SpringApplication.run(StudentGraderTrackerWebApplication.class, args);
+	}
+
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\controller\ResultController.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.controller;
+
+import com.student.StudentGraderTrackerWeb.dto.StudentResultDTO;
+import com.student.StudentGraderTrackerWeb.service.GradeCalculationService;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api/results")
+public class ResultController {
+
+    private final GradeCalculationService gradeCalculationService;
+
+    public ResultController(
+            GradeCalculationService gradeCalculationService) {
+
+        this.gradeCalculationService = gradeCalculationService;
+    }
+
+    // Overall result
+    @GetMapping("/student/{studentId}")
+    public ResponseEntity<StudentResultDTO> getStudentResult(
+            @PathVariable Long studentId) {
+
+        StudentResultDTO result =
+                gradeCalculationService.calculateResult(studentId);
+
+        return ResponseEntity.ok(result);
+    }
+
+    // Semester-wise result
+    @GetMapping("/student/{studentId}/semester/{semesterId}")
+    public ResponseEntity<StudentResultDTO> getSemesterResult(
+            @PathVariable Long studentId,
+            @PathVariable Long semesterId) {
+
+        StudentResultDTO result =
+                gradeCalculationService.calculateResult(
+                        studentId, semesterId);
+
+        return ResponseEntity.ok(result);
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\controller\SemesterController.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.controller;
+
+import com.student.StudentGraderTrackerWeb.entity.Semester;
+import com.student.StudentGraderTrackerWeb.service.SemesterService;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/semesters")
+public class SemesterController {
+
+    private final SemesterService semesterService;
+
+    public SemesterController(SemesterService semesterService) {
+        this.semesterService = semesterService;
+    }
+
+    @PostMapping
+    public ResponseEntity<Semester> createSemester(
+            @RequestBody Semester semester) {
+        return ResponseEntity.ok(
+                semesterService.createSemester(semester));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<Semester>> getAllSemesters() {
+        return ResponseEntity.ok(
+                semesterService.getAllSemesters());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<Semester> getSemesterById(
+            @PathVariable Long id) {
+        return ResponseEntity.ok(
+                semesterService.getSemesterById(id));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<Semester> updateSemester(
+            @PathVariable Long id,
+            @RequestBody Semester semester) {
+        return ResponseEntity.ok(
+                semesterService.updateSemester(id, semester));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteSemester(
+            @PathVariable Long id) {
+        semesterService.deleteSemester(id);
+        return ResponseEntity.noContent().build();
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\controller\StudentController.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.controller;
+
+import com.student.StudentGraderTrackerWeb.dto.StudentRequestDTO;
+import com.student.StudentGraderTrackerWeb.dto.StudentResponseDTO;
+import com.student.StudentGraderTrackerWeb.entity.Student;
+import com.student.StudentGraderTrackerWeb.service.StudentService;
+
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.data.domain.Page;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/students")
+public class StudentController {
+
+    private final StudentService studentService;
+
+    public StudentController(StudentService studentService) {
+        this.studentService = studentService;
+    }
+
+    @PostMapping
+    public ResponseEntity<StudentResponseDTO> createStudent(
+            @Valid @RequestBody StudentRequestDTO dto) {
+
+        Student student = new Student();
+        student.setName(dto.getName());
+        student.setEmail(dto.getEmail());
+        student.setRollNumber(dto.getRollNumber());
+
+        Student saved = studentService.createStudent(student);
+
+        return ResponseEntity.ok(toResponse(saved));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<StudentResponseDTO>> getAllStudents() {
+
+        List<StudentResponseDTO> students = studentService.getAllStudents()
+                .stream()
+                .map(this::toResponse)
+                .toList();
+
+        return ResponseEntity.ok(students);
+    }
+
+    @GetMapping("/page")
+    public ResponseEntity<Page<StudentResponseDTO>> getStudentsPage(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "10") int size,
+            @RequestParam(defaultValue = "name") String sortBy,
+            @RequestParam(defaultValue = "asc") String direction) {
+
+        Page<StudentResponseDTO> students =
+                studentService.getStudentsPage(page, size, sortBy, direction)
+                        .map(this::toResponse);
+
+        return ResponseEntity.ok(students);
+    }
+
+    @GetMapping("/search")
+    public ResponseEntity<List<StudentResponseDTO>> searchStudents(
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String email,
+            @RequestParam(required = false) String rollNumber) {
+
+        List<StudentResponseDTO> students =
+                studentService.searchStudents(name, email, rollNumber)
+                        .stream()
+                        .map(this::toResponse)
+                        .toList();
+
+        return ResponseEntity.ok(students);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<StudentResponseDTO> getStudentById(
+            @PathVariable Long id) {
+
+        Student student = studentService.getStudentById(id);
+
+        return ResponseEntity.ok(toResponse(student));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<StudentResponseDTO> updateStudent(
+            @PathVariable Long id,
+            @Valid @RequestBody StudentRequestDTO dto) {
+
+        Student student = new Student();
+        student.setName(dto.getName());
+        student.setEmail(dto.getEmail());
+        student.setRollNumber(dto.getRollNumber());
+
+        Student updated = studentService.updateStudent(id, student);
+
+        return ResponseEntity.ok(toResponse(updated));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteStudent(@PathVariable Long id) {
+
+        studentService.deleteStudent(id);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    private StudentResponseDTO toResponse(Student student) {
+
+        return new StudentResponseDTO(
+                student.getId(),
+                student.getName(),
+                student.getEmail(),
+                student.getRollNumber()
+        );
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\controller\StudentMarkController.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.controller;
+
+import com.student.StudentGraderTrackerWeb.dto.StudentMarkRequestDTO;
+import com.student.StudentGraderTrackerWeb.dto.StudentMarkResponseDTO;
+import com.student.StudentGraderTrackerWeb.entity.StudentMark;
+import com.student.StudentGraderTrackerWeb.service.StudentMarkService;
+
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/marks")
+public class StudentMarkController {
+
+    private final StudentMarkService markService;
+
+    public StudentMarkController(StudentMarkService markService) {
+        this.markService = markService;
+    }
+
+    @PostMapping("/student/{studentId}/semester/{semesterId}/subject/{subjectId}")
+    public ResponseEntity<StudentMarkResponseDTO> addMarks(
+            @PathVariable Long studentId,
+            @PathVariable Long semesterId,
+            @PathVariable Long subjectId,
+            @Valid @RequestBody StudentMarkRequestDTO dto) {
+
+        StudentMark mark = markService.addMarks(
+                studentId, semesterId, subjectId,
+                dto.getMarksObtained(), dto.getMaxMarks());
+
+        return ResponseEntity.ok(toResponse(mark));
+    }
+
+    @GetMapping("/student/{studentId}")
+    public ResponseEntity<List<StudentMarkResponseDTO>> getStudentMarks(
+            @PathVariable Long studentId) {
+
+        List<StudentMarkResponseDTO> marks = markService
+                .getStudentMarks(studentId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+
+        return ResponseEntity.ok(marks);
+    }
+
+    @GetMapping("/student/{studentId}/semester/{semesterId}")
+    public ResponseEntity<List<StudentMarkResponseDTO>> getStudentMarksBySemester(
+            @PathVariable Long studentId,
+            @PathVariable Long semesterId) {
+
+        List<StudentMarkResponseDTO> marks = markService
+                .getStudentMarksBySemester(studentId, semesterId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+
+        return ResponseEntity.ok(marks);
+    }
+
+    @GetMapping("/subject/{subjectId}")
+    public ResponseEntity<List<StudentMarkResponseDTO>> getSubjectMarks(
+            @PathVariable Long subjectId) {
+
+        List<StudentMarkResponseDTO> marks = markService
+                .getSubjectMarks(subjectId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+
+        return ResponseEntity.ok(marks);
+    }
+
+    @GetMapping("/subject/{subjectId}/semester/{semesterId}")
+    public ResponseEntity<List<StudentMarkResponseDTO>> getSubjectMarksBySemester(
+            @PathVariable Long subjectId,
+            @PathVariable Long semesterId) {
+
+        List<StudentMarkResponseDTO> marks = markService
+                .getSubjectMarksBySemester(subjectId, semesterId)
+                .stream()
+                .map(this::toResponse)
+                .toList();
+
+        return ResponseEntity.ok(marks);
+    }
+
+    @PutMapping("/student/{studentId}/semester/{semesterId}/subject/{subjectId}")
+    public ResponseEntity<StudentMarkResponseDTO> updateMarks(
+            @PathVariable Long studentId,
+            @PathVariable Long semesterId,
+            @PathVariable Long subjectId,
+            @Valid @RequestBody StudentMarkRequestDTO dto) {
+
+        StudentMark updated = markService.updateMarks(
+                studentId, semesterId, subjectId,
+                dto.getMarksObtained(), dto.getMaxMarks());
+
+        return ResponseEntity.ok(toResponse(updated));
+    }
+
+    @DeleteMapping("/student/{studentId}/semester/{semesterId}/subject/{subjectId}")
+    public ResponseEntity<Void> deleteMarks(
+            @PathVariable Long studentId,
+            @PathVariable Long semesterId,
+            @PathVariable Long subjectId) {
+
+        markService.deleteMarks(studentId, semesterId, subjectId);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    private StudentMarkResponseDTO toResponse(StudentMark mark) {
+
+        double percentage =
+                (mark.getMarksObtained() / mark.getMaxMarks()) * 100;
+
+        return new StudentMarkResponseDTO(
+                mark.getId(),
+                mark.getStudent().getId(),
+                mark.getSubject().getId(),
+                mark.getSemester().getId(),
+                mark.getMarksObtained(),
+                mark.getMaxMarks(),
+                Math.round(percentage * 100.0) / 100.0
+        );
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\controller\StudentRankingController.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.controller;
+
+import com.student.StudentGraderTrackerWeb.dto.StudentRankingDTO;
+import com.student.StudentGraderTrackerWeb.service.StudentRankingService;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/rankings")
+public class StudentRankingController {
+
+    private final StudentRankingService studentRankingService;
+
+    public StudentRankingController(
+            StudentRankingService studentRankingService) {
+        this.studentRankingService = studentRankingService;
+    }
+
+    @GetMapping
+    public ResponseEntity<List<StudentRankingDTO>> getStudentRanking() {
+        return ResponseEntity.ok(
+                studentRankingService.getStudentRanking()
+        );
+    }
+
+    @GetMapping("/semester/{semesterId}")
+    public ResponseEntity<List<StudentRankingDTO>> getSemesterRanking(
+            @PathVariable Long semesterId) {
+
+        return ResponseEntity.ok(
+                studentRankingService.getSemesterRanking(semesterId)
+        );
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\controller\SubjectController.java ==========
+
+package com.student.StudentGraderTrackerWeb.controller;
+
+import com.student.StudentGraderTrackerWeb.dto.SubjectRequestDTO;
+import com.student.StudentGraderTrackerWeb.dto.SubjectResponseDTO;
+import com.student.StudentGraderTrackerWeb.entity.Subject;
+import com.student.StudentGraderTrackerWeb.service.SubjectService;
+
+import jakarta.validation.Valid;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/subjects")
+public class SubjectController {
+
+    private final SubjectService subjectService;
+
+    public SubjectController(SubjectService subjectService) {
+        this.subjectService = subjectService;
+    }
+
+    @PostMapping
+    public ResponseEntity<SubjectResponseDTO> createSubject(
+            @Valid @RequestBody SubjectRequestDTO dto) {
+
+        Subject subject = new Subject();
+        subject.setSubjectName(dto.getSubjectName());
+        subject.setSubjectCode(dto.getSubjectCode());
+        subject.setDescription(dto.getDescription());
+        subject.setCredits(dto.getCredits());
+
+        Subject saved = subjectService.createSubject(subject);
+
+        return ResponseEntity.ok(toResponse(saved));
+    }
+
+    @GetMapping
+    public ResponseEntity<List<SubjectResponseDTO>> getAllSubjects() {
+
+        List<SubjectResponseDTO> subjects = subjectService.getAllSubjects()
+                .stream()
+                .map(this::toResponse)
+                .toList();
+
+        return ResponseEntity.ok(subjects);
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<SubjectResponseDTO> getSubjectById(
+            @PathVariable Long id) {
+
+        Subject subject = subjectService.getSubjectById(id);
+
+        return ResponseEntity.ok(toResponse(subject));
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<SubjectResponseDTO> updateSubject(
+            @PathVariable Long id,
+            @Valid @RequestBody SubjectRequestDTO dto) {
+
+        Subject subject = new Subject();
+        subject.setSubjectName(dto.getSubjectName());
+        subject.setSubjectCode(dto.getSubjectCode());
+        subject.setDescription(dto.getDescription());
+        subject.setCredits(dto.getCredits());
+
+        Subject updated = subjectService.updateSubject(id, subject);
+
+        return ResponseEntity.ok(toResponse(updated));
+    }
+
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteSubject(@PathVariable Long id) {
+
+        subjectService.deleteSubject(id);
+
+        return ResponseEntity.noContent().build();
+    }
+
+    private SubjectResponseDTO toResponse(Subject subject) {
+
+        return new SubjectResponseDTO(
+                subject.getId(),
+                subject.getSubjectName(),
+                subject.getSubjectCode(),
+                subject.getDescription(),
+                subject.getCredits()
+        );
+    }
+}
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\dto\StudentMarkRequestDTO.java ==========
+
+package com.student.StudentGraderTrackerWeb.dto;
+
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+public class StudentMarkRequestDTO {
+
+    @NotNull
+    @PositiveOrZero
+    private Double marksObtained;
+
+    @NotNull
+    @Positive
+    private Double maxMarks;
+}
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\dto\StudentMarkResponseDTO.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.dto;
+
+import lombok.*;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class StudentMarkResponseDTO {
+
+    private Long id;
+    private Long studentId;
+    private Long subjectId;
+    private Long semesterId;
+    private Double marksObtained;
+    private Double maxMarks;
+    private Double percentage;
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\dto\StudentRankingDTO.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.dto;
+
+import lombok.*;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class StudentRankingDTO {
+
+    private Long studentId;
+    private String studentName;
+    private Double percentage;
+    private Double cgpa;
+    private Integer rank;
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\dto\StudentRequestDTO.java ==========
+
+package com.student.StudentGraderTrackerWeb.dto;
+
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotBlank;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+public class StudentRequestDTO {
+
+    @NotBlank
+    private String name;
+
+    @NotBlank
+    @Email
+    private String email;
+
+    @NotBlank
+    private String rollNumber;
+}
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\dto\StudentResponseDTO.java ==========
+
+package com.student.StudentGraderTrackerWeb.dto;
+
+import lombok.*;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class StudentResponseDTO {
+
+    private Long id;
+    private String name;
+    private String email;
+    private String rollNumber;
+}
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\dto\StudentResultDTO.java ==========
+
+package com.student.StudentGraderTrackerWeb.dto;
+
+import lombok.*;
+
+import java.util.List;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class StudentResultDTO {
+
+    private Long studentId;
+    private String studentName;
+
+    private Double totalMarks;
+    private Double totalMaxMarks;
+    private Double overallPercentage;
+    private Double cgpa;
+
+    private String overallResult;
+
+    private List<SubjectResultDTO> subjectResults;
+}
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\dto\SubjectRequestDTO.java ==========
+
+package com.student.StudentGraderTrackerWeb.dto;
+
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import lombok.Getter;
+import lombok.Setter;
+
+@Getter
+@Setter
+public class SubjectRequestDTO {
+
+    @NotBlank
+    private String subjectName;
+
+    @NotBlank
+    private String subjectCode;
+
+    private String description;
+
+    @NotNull
+    @Positive
+    private Double credits;
+}
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\dto\SubjectResponseDTO.java ==========
+
+package com.student.StudentGraderTrackerWeb.dto;
+
+import lombok.*;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class SubjectResponseDTO {
+
+    private Long id;
+    private String subjectName;
+    private String subjectCode;
+    private String description;
+    private Double credits;
+}
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\dto\SubjectResultDTO.java ==========
+
+package com.student.StudentGraderTrackerWeb.dto;
+
+import lombok.*;
+
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class SubjectResultDTO {
+
+    private String subjectName;
+    private String subjectCode;
+    private Double credits;
+    private Double marksObtained;
+    private Double maxMarks;
+    private Double percentage;
+    private String grade;
+    private Integer gradePoint;
+    private String result;
+}
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\entity\Semester.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+@Entity
+@Table(name = "semesters")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class Semester {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true)
+    private Integer semesterNumber;
+
+    @Column(nullable = false)
+    private String academicYear;
+
+    @Column(nullable = false)
+    private String semesterName;
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\entity\Student.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "students")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class Student {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    @Column(nullable = false, unique = true)
+    private String email;
+
+    @Column(name = "roll_number", nullable = false, unique = true)
+    private String rollNumber;
+
+    @OneToMany(mappedBy = "student", cascade = CascadeType.ALL)
+    private List<com.student.StudentGraderTrackerWeb.entity.StudentMark> marks = new ArrayList<>();
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\entity\StudentMark.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+@Entity
+@Table(
+        name = "student_marks",
+        uniqueConstraints = {
+                @UniqueConstraint(
+                        columnNames = {"student_id", "subject_id", "semester_id"}
+                )
+        }
+)
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class StudentMark {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "student_id", nullable = false)
+    private Student student;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "subject_id", nullable = false)
+    private Subject subject;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "semester_id", nullable = false)
+    private Semester semester;
+
+    @Column(nullable = false)
+    private Double marksObtained;
+
+    @Column(nullable = false)
+    private Double maxMarks;
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\entity\Subject.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.entity;
+
+import jakarta.persistence.*;
+import lombok.*;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Entity
+@Table(name = "subjects")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+public class Subject {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 100)
+    private String subjectName;
+
+    @Column(nullable = false, unique = true)
+    private String subjectCode;
+
+    private String description;
+
+    @Column(nullable = false)
+    private Double credits;
+
+    @OneToMany(mappedBy = "subject")
+    private List<StudentMark> studentMarks = new ArrayList<>();
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\exception\DuplicateResourceException.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.exception;
+
+public class DuplicateResourceException extends RuntimeException {
+
+    public DuplicateResourceException(String message) {
+        super(message);
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\exception\ErrorResponse.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.exception;
+
+import java.time.LocalDateTime;
+
+public class ErrorResponse {
+
+    private LocalDateTime timestamp;
+    private int status;
+    private String error;
+    private String message;
+
+    public ErrorResponse(int status, String error, String message) {
+        this.timestamp = LocalDateTime.now();
+        this.status = status;
+        this.error = error;
+        this.message = message;
+    }
+
+    public LocalDateTime getTimestamp() {
+        return timestamp;
+    }
+
+    public int getStatus() {
+        return status;
+    }
+
+    public String getError() {
+        return error;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\exception\GlobalExceptionHandler.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.exception;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+
+@RestControllerAdvice
+public class GlobalExceptionHandler {
+
+    @ExceptionHandler(ResourceNotFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNotFound(
+            ResourceNotFoundException ex) {
+
+        ErrorResponse error = new ErrorResponse(
+                404, "Not Found", ex.getMessage()
+        );
+
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(error);
+    }
+
+    @ExceptionHandler(DuplicateResourceException.class)
+    public ResponseEntity<ErrorResponse> handleDuplicate(
+            DuplicateResourceException ex) {
+
+        ErrorResponse error = new ErrorResponse(
+                409, "Conflict", ex.getMessage()
+        );
+
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(error);
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException.class)
+    public ResponseEntity<ErrorResponse> handleValidation(
+            MethodArgumentNotValidException ex) {
+
+        String message = ex.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .map(error -> error.getField() + ": " + error.getDefaultMessage())
+                .findFirst()
+                .orElse("Invalid request");
+
+        ErrorResponse error = new ErrorResponse(
+                400, "Bad Request", message
+        );
+
+        return ResponseEntity.badRequest().body(error);
+    }
+
+    @ExceptionHandler(IllegalArgumentException.class)
+    public ResponseEntity<ErrorResponse> handleBadRequest(
+            IllegalArgumentException ex) {
+
+        ErrorResponse error = new ErrorResponse(
+                400, "Bad Request", ex.getMessage()
+        );
+
+        return ResponseEntity.badRequest().body(error);
+    }
+
+    @ExceptionHandler(Exception.class)
+    public ResponseEntity<ErrorResponse> handleGeneral(
+            Exception ex) {
+
+        ErrorResponse error = new ErrorResponse(
+                500, "Internal Server Error",
+                "Something went wrong"
+        );
+
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .body(error);
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\exception\ResourceNotFoundException.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.exception;
+import com.student.StudentGraderTrackerWeb.exception.ResourceNotFoundException;
+
+public class ResourceNotFoundException extends RuntimeException {
+
+    public ResourceNotFoundException(String message) {
+        super(message);
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\repository\SemesterRepository.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.repository;
+
+import com.student.StudentGraderTrackerWeb.entity.Semester;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+
+public interface SemesterRepository extends JpaRepository<Semester, Long> {
+
+    Optional<Semester> findBySemesterNumber(Integer semesterNumber);
+
+    boolean existsBySemesterNumber(Integer semesterNumber);
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\repository\StudentMarkRepository.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.repository;
+
+import com.student.StudentGraderTrackerWeb.entity.StudentMark;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface StudentMarkRepository extends JpaRepository<StudentMark, Long> {
+
+    List<StudentMark> findAllByStudent_Id(Long studentId);
+
+    List<StudentMark> findAllBySubject_Id(Long subjectId);
+
+    List<StudentMark> findAllByStudent_IdAndSemester_Id(
+            Long studentId, Long semesterId);
+
+    List<StudentMark> findAllBySubject_IdAndSemester_Id(
+            Long subjectId, Long semesterId);
+
+    Optional<StudentMark> findByStudent_IdAndSubject_IdAndSemester_Id(
+            Long studentId, Long subjectId, Long semesterId);
+
+    boolean existsByStudent_IdAndSubject_IdAndSemester_Id(
+            Long studentId, Long subjectId, Long semesterId);
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\repository\StudentRepository.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.repository;
+
+import com.student.StudentGraderTrackerWeb.entity.Student;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.List;
+import java.util.Optional;
+
+public interface StudentRepository extends JpaRepository<Student, Long> {
+
+    Optional<Student> findByEmail(String email);
+
+    Optional<Student> findByRollNumber(String rollNumber);
+
+    boolean existsByEmail(String email);
+
+    boolean existsByRollNumber(String rollNumber);
+
+    List<Student> findByNameContainingIgnoreCase(String name);
+
+    List<Student> findByEmailContainingIgnoreCase(String email);
+
+    List<Student> findByRollNumberContainingIgnoreCase(String rollNumber);
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\repository\SubjectRepository.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.repository;
+
+import com.student.StudentGraderTrackerWeb.entity.Subject;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+import java.util.Optional;
+
+public interface SubjectRepository extends JpaRepository<Subject, Long> {
+
+    Optional<Subject> findBySubjectCode(String subjectCode);
+
+    boolean existsBySubjectCode(String subjectCode);
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\service\GradeCalculationService.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.service;
+
+import com.student.StudentGraderTrackerWeb.dto.StudentResultDTO;
+import com.student.StudentGraderTrackerWeb.dto.SubjectResultDTO;
+import com.student.StudentGraderTrackerWeb.entity.Student;
+import com.student.StudentGraderTrackerWeb.entity.StudentMark;
+import com.student.StudentGraderTrackerWeb.repository.StudentMarkRepository;
+import com.student.StudentGraderTrackerWeb.repository.StudentRepository;
+import com.student.StudentGraderTrackerWeb.repository.SemesterRepository;
+import com.student.StudentGraderTrackerWeb.exception.ResourceNotFoundException;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.ArrayList;
+import java.util.List;
+
+@Service
+public class GradeCalculationService {
+
+    private final StudentRepository studentRepository;
+    private final StudentMarkRepository markRepository;
+    private final SemesterRepository semesterRepository;
+
+    public GradeCalculationService(
+            StudentRepository studentRepository,
+            StudentMarkRepository markRepository,
+            SemesterRepository semesterRepository) {
+
+        this.studentRepository = studentRepository;
+        this.markRepository = markRepository;
+        this.semesterRepository = semesterRepository;
+    }
+
+    // Overall result across all semesters
+    @Transactional(readOnly = true)
+    public StudentResultDTO calculateResult(Long studentId) {
+
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Student not found"));
+
+        List<StudentMark> marks =
+                markRepository.findAllByStudent_Id(studentId);
+
+        return calculate(student, marks);
+    }
+
+    // Result of a particular semester
+    @Transactional(readOnly = true)
+    public StudentResultDTO calculateResult(
+            Long studentId, Long semesterId) {
+
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Student not found"));
+
+        if (!semesterRepository.existsById(semesterId)) {
+            throw new ResourceNotFoundException("Semester not found");
+        }
+
+        List<StudentMark> marks =
+                markRepository.findAllByStudent_IdAndSemester_Id(
+                        studentId, semesterId);
+
+        return calculate(student, marks);
+    }
+
+    private StudentResultDTO calculate(
+            Student student, List<StudentMark> marks) {
+
+        if (marks.isEmpty()) {
+            throw new ResourceNotFoundException(
+                    "No marks found for this student");
+        }
+
+        double totalMarks = 0;
+        double totalMaxMarks = 0;
+
+        double weightedGradePoints = 0;
+        double totalCredits = 0;
+
+        boolean failed = false;
+
+        List<SubjectResultDTO> subjectResults = new ArrayList<>();
+
+        for (StudentMark mark : marks) {
+
+            double obtained = mark.getMarksObtained();
+            double maximum = mark.getMaxMarks();
+
+            double percentage = (obtained / maximum) * 100;
+
+            int gradePoint;
+            String grade;
+
+            if (percentage >= 91) {
+                grade = "A+";
+                gradePoint = 10;
+            } else if (percentage >= 81) {
+                grade = "A";
+                gradePoint = 9;
+            } else if (percentage >= 71) {
+                grade = "B+";
+                gradePoint = 8;
+            } else if (percentage >= 61) {
+                grade = "B";
+                gradePoint = 7;
+            } else if (percentage >= 51) {
+                grade = "C+";
+                gradePoint = 6;
+            } else if (percentage >= 41) {
+                grade = "C";
+                gradePoint = 5;
+            } else if (percentage >= 31) {
+                grade = "D";
+                gradePoint = 4;
+            } else {
+                grade = "F";
+                gradePoint = 0;
+            }
+
+            String result = gradePoint == 0 ? "FAIL" : "PASS";
+
+            if (gradePoint == 0) {
+                failed = true;
+            }
+
+            double credits = mark.getSubject().getCredits();
+
+            totalMarks += obtained;
+            totalMaxMarks += maximum;
+
+            weightedGradePoints += gradePoint * credits;
+            totalCredits += credits;
+
+            SubjectResultDTO subjectResult = new SubjectResultDTO(
+                    mark.getSubject().getSubjectName(),
+                    mark.getSubject().getSubjectCode(),
+                    credits,
+                    obtained,
+                    maximum,
+                    round(percentage),
+                    grade,
+                    gradePoint,
+                    result
+            );
+
+            subjectResults.add(subjectResult);
+        }
+
+        double overallPercentage =
+                (totalMarks / totalMaxMarks) * 100;
+
+        double cgpa = weightedGradePoints / totalCredits;
+
+        String overallResult = failed ? "FAIL" : "PASS";
+
+        return new StudentResultDTO(
+                student.getId(),
+                student.getName(),
+                round(totalMarks),
+                round(totalMaxMarks),
+                round(overallPercentage),
+                round(cgpa),
+                overallResult,
+                subjectResults
+        );
+    }
+
+    private double round(double value) {
+        return Math.round(value * 100.0) / 100.0;
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\service\SemesterService.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.service;
+
+import com.student.StudentGraderTrackerWeb.entity.Semester;
+import com.student.StudentGraderTrackerWeb.repository.SemesterRepository;
+import com.student.StudentGraderTrackerWeb.exception.ResourceNotFoundException;
+import com.student.StudentGraderTrackerWeb.exception.DuplicateResourceException;
+
+import org.springframework.stereotype.Service;
+
+import java.util.List;
+
+@Service
+public class SemesterService {
+
+    private final SemesterRepository semesterRepository;
+
+    public SemesterService(SemesterRepository semesterRepository) {
+        this.semesterRepository = semesterRepository;
+    }
+
+    public Semester createSemester(Semester semester) {
+
+        if (semesterRepository.existsBySemesterNumber(
+                semester.getSemesterNumber())) {
+            throw new DuplicateResourceException(
+                    "Semester number already exists");
+        }
+
+        return semesterRepository.save(semester);
+    }
+
+    public List<Semester> getAllSemesters() {
+        return semesterRepository.findAll();
+    }
+
+    public Semester getSemesterById(Long id) {
+        return semesterRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Semester not found with id: " + id));
+    }
+
+    public Semester updateSemester(Long id, Semester updatedSemester) {
+
+        Semester semester = getSemesterById(id);
+
+        if (!semester.getSemesterNumber().equals(
+                updatedSemester.getSemesterNumber())
+                && semesterRepository.existsBySemesterNumber(
+                updatedSemester.getSemesterNumber())) {
+            throw new DuplicateResourceException(
+                    "Semester number already exists");
+        }
+
+        semester.setSemesterNumber(updatedSemester.getSemesterNumber());
+        semester.setAcademicYear(updatedSemester.getAcademicYear());
+        semester.setSemesterName(updatedSemester.getSemesterName());
+
+        return semesterRepository.save(semester);
+    }
+
+    public void deleteSemester(Long id) {
+        Semester semester = getSemesterById(id);
+        semesterRepository.delete(semester);
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\service\StudentMarkService.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.service;
+
+import com.student.StudentGraderTrackerWeb.entity.Student;
+import com.student.StudentGraderTrackerWeb.entity.Subject;
+import com.student.StudentGraderTrackerWeb.entity.Semester;
+import com.student.StudentGraderTrackerWeb.entity.StudentMark;
+import com.student.StudentGraderTrackerWeb.repository.StudentMarkRepository;
+import com.student.StudentGraderTrackerWeb.repository.StudentRepository;
+import com.student.StudentGraderTrackerWeb.repository.SubjectRepository;
+import com.student.StudentGraderTrackerWeb.repository.SemesterRepository;
+import com.student.StudentGraderTrackerWeb.exception.ResourceNotFoundException;
+import com.student.StudentGraderTrackerWeb.exception.DuplicateResourceException;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
+
+@Service
+public class StudentMarkService {
+
+    private final StudentMarkRepository markRepository;
+    private final StudentRepository studentRepository;
+    private final SubjectRepository subjectRepository;
+    private final SemesterRepository semesterRepository;
+
+    public StudentMarkService(
+            StudentMarkRepository markRepository,
+            StudentRepository studentRepository,
+            SubjectRepository subjectRepository,
+            SemesterRepository semesterRepository) {
+
+        this.markRepository = markRepository;
+        this.studentRepository = studentRepository;
+        this.subjectRepository = subjectRepository;
+        this.semesterRepository = semesterRepository;
+    }
+
+    @Transactional
+    public StudentMark addMarks(
+            Long studentId,
+            Long semesterId,
+            Long subjectId,
+            Double marksObtained,
+            Double maxMarks) {
+
+        Student student = studentRepository.findById(studentId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Student not found"));
+
+        Semester semester = semesterRepository.findById(semesterId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Semester not found"));
+
+        Subject subject = subjectRepository.findById(subjectId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Subject not found"));
+
+        validateMarks(marksObtained, maxMarks);
+
+        if (markRepository.existsByStudent_IdAndSubject_IdAndSemester_Id(
+                studentId, subjectId, semesterId)) {
+            throw new DuplicateResourceException(
+                    "Marks already exist for this student, subject and semester");
+        }
+
+        StudentMark mark = new StudentMark();
+        mark.setStudent(student);
+        mark.setSubject(subject);
+        mark.setSemester(semester);
+        mark.setMarksObtained(marksObtained);
+        mark.setMaxMarks(maxMarks);
+
+        return markRepository.save(mark);
+    }
+
+    public List<StudentMark> getStudentMarks(Long studentId) {
+
+        if (!studentRepository.existsById(studentId)) {
+            throw new ResourceNotFoundException("Student not found");
+        }
+
+        return markRepository.findAllByStudent_Id(studentId);
+    }
+
+    public List<StudentMark> getStudentMarksBySemester(
+            Long studentId, Long semesterId) {
+
+        validateStudentAndSemester(studentId, semesterId);
+
+        return markRepository.findAllByStudent_IdAndSemester_Id(
+                studentId, semesterId);
+    }
+
+    public List<StudentMark> getSubjectMarks(Long subjectId) {
+
+        if (!subjectRepository.existsById(subjectId)) {
+            throw new ResourceNotFoundException("Subject not found");
+        }
+
+        return markRepository.findAllBySubject_Id(subjectId);
+    }
+
+    public List<StudentMark> getSubjectMarksBySemester(
+            Long subjectId, Long semesterId) {
+
+        if (!subjectRepository.existsById(subjectId)) {
+            throw new ResourceNotFoundException("Subject not found");
+        }
+
+        if (!semesterRepository.existsById(semesterId)) {
+            throw new ResourceNotFoundException("Semester not found");
+        }
+
+        return markRepository.findAllBySubject_IdAndSemester_Id(
+                subjectId, semesterId);
+    }
+
+    @Transactional
+    public StudentMark updateMarks(
+            Long studentId,
+            Long semesterId,
+            Long subjectId,
+            Double marksObtained,
+            Double maxMarks) {
+
+        validateStudentAndSemester(studentId, semesterId);
+
+        StudentMark mark = markRepository
+                .findByStudent_IdAndSubject_IdAndSemester_Id(
+                        studentId, subjectId, semesterId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Marks not found"));
+
+        validateMarks(marksObtained, maxMarks);
+
+        mark.setMarksObtained(marksObtained);
+        mark.setMaxMarks(maxMarks);
+
+        return markRepository.save(mark);
+    }
+
+    @Transactional
+    public void deleteMarks(
+            Long studentId, Long semesterId, Long subjectId) {
+
+        StudentMark mark = markRepository
+                .findByStudent_IdAndSubject_IdAndSemester_Id(
+                        studentId, subjectId, semesterId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Marks not found"));
+
+        markRepository.delete(mark);
+    }
+
+    private void validateStudentAndSemester(
+            Long studentId, Long semesterId) {
+
+        if (!studentRepository.existsById(studentId)) {
+            throw new ResourceNotFoundException("Student not found");
+        }
+
+        if (!semesterRepository.existsById(semesterId)) {
+            throw new ResourceNotFoundException("Semester not found");
+        }
+    }
+
+    private void validateMarks(Double marksObtained, Double maxMarks) {
+
+        if (marksObtained == null || maxMarks == null
+                || maxMarks <= 0 || marksObtained < 0
+                || marksObtained > maxMarks) {
+
+            throw new IllegalArgumentException("Invalid marks");
+        }
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\service\StudentRankingService.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.service;
+
+import com.student.StudentGraderTrackerWeb.dto.StudentRankingDTO;
+import com.student.StudentGraderTrackerWeb.entity.StudentMark;
+import com.student.StudentGraderTrackerWeb.repository.StudentMarkRepository;
+import com.student.StudentGraderTrackerWeb.repository.StudentRepository;
+import com.student.StudentGraderTrackerWeb.repository.SemesterRepository;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import com.student.StudentGraderTrackerWeb.exception.ResourceNotFoundException;
+
+import java.util.*;
+
+@Service
+public class StudentRankingService {
+
+    private final StudentRepository studentRepository;
+    private final StudentMarkRepository studentMarkRepository;
+    private final GradeCalculationService gradeCalculationService;
+    private final SemesterRepository semesterRepository;
+
+    public StudentRankingService(
+            StudentRepository studentRepository,
+            StudentMarkRepository studentMarkRepository,
+            GradeCalculationService gradeCalculationService,
+            SemesterRepository semesterRepository) {
+
+        this.studentRepository = studentRepository;
+        this.studentMarkRepository = studentMarkRepository;
+        this.gradeCalculationService = gradeCalculationService;
+        this.semesterRepository = semesterRepository;
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudentRankingDTO> getStudentRanking() {
+
+        List<StudentRankingDTO> rankings = new ArrayList<>();
+
+        studentRepository.findAll().forEach(student -> {
+
+            List<StudentMark> marks =
+                    studentMarkRepository.findAllByStudent_Id(student.getId());
+
+            if (marks.isEmpty()) {
+                return;
+            }
+
+            var result =
+                    gradeCalculationService.calculateResult(student.getId());
+
+            rankings.add(new StudentRankingDTO(
+                    student.getId(),
+                    student.getName(),
+                    result.getOverallPercentage(),
+                    result.getCgpa(),
+                    0
+            ));
+        });
+
+        return assignRanks(rankings);
+    }
+
+    @Transactional(readOnly = true)
+    public List<StudentRankingDTO> getSemesterRanking(Long semesterId) {
+
+        if (!semesterRepository.existsById(semesterId)) {
+            throw new ResourceNotFoundException(
+                    "Semester not found with id: " + semesterId
+            );
+        }
+
+        List<StudentRankingDTO> rankings = new ArrayList<>();
+
+        studentRepository.findAll().forEach(student -> {
+
+            List<StudentMark> marks =
+                    studentMarkRepository.findAllByStudent_IdAndSemester_Id(
+                            student.getId(), semesterId
+                    );
+
+            if (marks.isEmpty()) {
+                return;
+            }
+
+            var result = gradeCalculationService.calculateResult(
+                    student.getId(), semesterId
+            );
+
+            rankings.add(new StudentRankingDTO(
+                    student.getId(),
+                    student.getName(),
+                    result.getOverallPercentage(),
+                    result.getCgpa(),
+                    0
+            ));
+        });
+
+        return assignRanks(rankings);
+    }
+
+    private List<StudentRankingDTO> assignRanks(
+            List<StudentRankingDTO> rankings) {
+
+        rankings.sort(
+                Comparator.comparing(
+                        StudentRankingDTO::getCgpa
+                ).reversed()
+        );
+
+        int rank = 0;
+        double previousCgpa = -1;
+
+        for (int i = 0; i < rankings.size(); i++) {
+
+            double currentCgpa = rankings.get(i).getCgpa();
+
+            if (Double.compare(currentCgpa, previousCgpa) != 0) {
+                rank = i + 1;
+            }
+
+            rankings.get(i).setRank(rank);
+            previousCgpa = currentCgpa;
+        }
+
+        return rankings;
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\service\StudentService.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.service;
+
+import com.student.StudentGraderTrackerWeb.entity.Student;
+import com.student.StudentGraderTrackerWeb.repository.StudentRepository;
+import com.student.StudentGraderTrackerWeb.exception.ResourceNotFoundException;
+import com.student.StudentGraderTrackerWeb.exception.DuplicateResourceException;
+
+import org.springframework.stereotype.Service;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
+import java.util.List;
+import java.util.Set;
+
+@Service
+public class StudentService {
+
+    private final StudentRepository studentRepository;
+
+    public StudentService(StudentRepository studentRepository) {
+        this.studentRepository = studentRepository;
+    }
+
+    public Student createStudent(Student student) {
+
+        if (studentRepository.existsByEmail(student.getEmail())) {
+            throw new DuplicateResourceException("Email already exists");
+        }
+
+        if (studentRepository.existsByRollNumber(student.getRollNumber())) {
+            throw new DuplicateResourceException("Roll number already exists");
+        }
+
+        return studentRepository.save(student);
+    }
+
+    public List<Student> getAllStudents() {
+        return studentRepository.findAll();
+    }
+
+    public Page<Student> getStudentsPage(
+            int page, int size, String sortBy, String direction) {
+
+        Set<String> allowedFields =
+                Set.of("id", "name", "email", "rollNumber");
+
+        if (!allowedFields.contains(sortBy)) {
+            sortBy = "name";
+        }
+
+        Sort.Direction sortDirection =
+                "desc".equalsIgnoreCase(direction)
+                        ? Sort.Direction.DESC
+                        : Sort.Direction.ASC;
+
+        page = Math.max(page, 0);
+        size = Math.min(Math.max(size, 1), 100);
+
+        Pageable pageable = PageRequest.of(
+                page,
+                size,
+                Sort.by(sortDirection, sortBy)
+        );
+
+        return studentRepository.findAll(pageable);
+    }
+
+    public Student getStudentById(Long id) {
+        return studentRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException(
+                                "Student not found with id: " + id));
+    }
+
+    public List<Student> searchStudents(
+            String name, String email, String rollNumber) {
+
+        if (name != null && !name.isBlank()) {
+            return studentRepository.findByNameContainingIgnoreCase(name);
+        }
+
+        if (email != null && !email.isBlank()) {
+            return studentRepository.findByEmailContainingIgnoreCase(email);
+        }
+
+        if (rollNumber != null && !rollNumber.isBlank()) {
+            return studentRepository.findByRollNumberContainingIgnoreCase(
+                    rollNumber);
+        }
+
+        return getAllStudents();
+    }
+
+    public Student updateStudent(Long id, Student updatedStudent) {
+
+        Student student = getStudentById(id);
+
+        if (!student.getEmail().equals(updatedStudent.getEmail())
+                && studentRepository.existsByEmail(updatedStudent.getEmail())) {
+            throw new DuplicateResourceException("Email already exists");
+        }
+
+        if (!student.getRollNumber().equals(updatedStudent.getRollNumber())
+                && studentRepository.existsByRollNumber(updatedStudent.getRollNumber())) {
+            throw new DuplicateResourceException("Roll number already exists");
+        }
+
+        student.setName(updatedStudent.getName());
+        student.setEmail(updatedStudent.getEmail());
+        student.setRollNumber(updatedStudent.getRollNumber());
+
+        return studentRepository.save(student);
+    }
+
+    public void deleteStudent(Long id) {
+        Student student = getStudentById(id);
+        studentRepository.delete(student);
+    }
+}
+
+
+
+========== C:\Users\shahn\Downloads\StudentGraderTrackerWeb\StudentGraderTrackerWeb\src\main\java\com\student\StudentGraderTrackerWeb\service\SubjectService.java ==========
+
+
+package com.student.StudentGraderTrackerWeb.service;
+
+import com.student.StudentGraderTrackerWeb.entity.Subject;
+import com.student.StudentGraderTrackerWeb.repository.SubjectRepository;
+import org.springframework.stereotype.Service;
+import com.student.StudentGraderTrackerWeb.exception.ResourceNotFoundException;
+import com.student.StudentGraderTrackerWeb.exception.DuplicateResourceException;
+import java.util.List;
+
+@Service
+public class SubjectService {
+
+    private final SubjectRepository subjectRepository;
+
+    public SubjectService(SubjectRepository subjectRepository) {
+        this.subjectRepository = subjectRepository;
+    }
+
+    public Subject createSubject(Subject subject) {
+
+        if (subjectRepository.existsBySubjectCode(subject.getSubjectCode())) {
+            throw new RuntimeException("Subject code already exists");
+        }
+
+        return subjectRepository.save(subject);
+    }
+
+    public List<Subject> getAllSubjects() {
+        return subjectRepository.findAll();
+    }
+
+    public Subject getSubjectById(Long id) {
+        return subjectRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Subject not found"));
+    }
+
+    public Subject updateSubject(Long id, Subject updatedSubject) {
+
+        Subject subject = getSubjectById(id);
+
+        if (!subject.getSubjectCode().equals(updatedSubject.getSubjectCode())
+                && subjectRepository.existsBySubjectCode(updatedSubject.getSubjectCode())) {
+            throw new RuntimeException("Subject code already exists");
+        }
+
+        subject.setSubjectName(updatedSubject.getSubjectName());
+        subject.setSubjectCode(updatedSubject.getSubjectCode());
+        subject.setDescription(updatedSubject.getDescription());
+        subject.setCredits(updatedSubject.getCredits());
+
+        return subjectRepository.save(subject);
+    }
+
+    public void deleteSubject(Long id) {
+        Subject subject = getSubjectById(id);
+        subjectRepository.delete(subject);
+    }
+}
+
