@@ -1,6 +1,5 @@
 
-const API = '';
-
+const API = 'https://studentgradertrackerweb.onrender.com';
 const $ = selector => document.querySelector(selector);
 
 let currentPage = 'dashboard';
@@ -893,7 +892,7 @@ async function render() {
 
                 <p>
                     Make sure Spring Boot is running on port 8080
-                    and open this page at http://localhost:8080.
+                    and open this page at https://studentgradertrackerweb.onrender.com.
                 </p>
 
                 <button class="btn btn-primary" onclick="render()">

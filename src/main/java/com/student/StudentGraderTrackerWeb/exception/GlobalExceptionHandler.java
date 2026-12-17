@@ -1,6 +1,8 @@
 
 package com.student.StudentGraderTrackerWeb.exception;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -11,6 +13,9 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger log =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(
@@ -64,6 +69,9 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleDataIntegrity(
             DataIntegrityViolationException ex) {
 
+        log.error("Database integrity violation:",
+                ex.getMostSpecificCause());
+
         ErrorResponse error = new ErrorResponse(
                 409, "Conflict",
                 "Operation conflicts with existing database records");
@@ -83,6 +91,8 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleGeneral(Exception ex) {
+
+        log.error("Unexpected application error:", ex);
 
         ErrorResponse error = new ErrorResponse(
                 500, "Internal Server Error",

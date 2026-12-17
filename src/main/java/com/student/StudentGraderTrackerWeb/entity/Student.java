@@ -30,4 +30,5 @@ public class Student {
 
     @OneToMany(mappedBy = "student", cascade = CascadeType.ALL)
     private List<com.student.StudentGraderTrackerWeb.entity.StudentMark> marks = new ArrayList<>();
+
 }
